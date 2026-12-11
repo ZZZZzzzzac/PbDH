@@ -12,12 +12,12 @@
     {
       "path": "resources/tttri.pbres",
       "packageId": "01a05400-0000-7000-8000-000000000202",
-      "snapshotDigest": "sha256:549fd49336110add729c2b5ad22112fd334244dbc864ddabb9db23ed4653dfed"
+      "snapshotDigest": "sha256:ec596b2fc62fcc59adb0754ce460e01b97a4dcfdba856458df0660aab7160239"
     }
   ],
   "loadingPresentation": {
     "标语": "正在连接PRTS...",
     "强调色": "#63bfd1"
   },
-  "metadataDigest": "sha256:aaba506a44d49e50a96082cd7c66075a32659db5b8a59f7a74b5bc9657a8c286"
+  "metadataDigest": "sha256:0db43ddc2e3ba77425315544cbf6106dfedbda4a4b30743275abd0caf2486a1c"
 }

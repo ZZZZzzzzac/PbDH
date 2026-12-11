@@ -21,7 +21,7 @@ const root = path.resolve("apps/player/public/system-packages");
 const migrated = [
   { directory: "witchy", name: "巫趣 Witchy", resources: 12, assets: 0 },
   { directory: "hows-my-driving", name: "我的车技如何？", resources: 39, assets: 0 },
-  { directory: "tttri", name: "罗德岛旅记", resources: 738, assets: 286 },
+  { directory: "tttri", name: "罗德岛旅记", resources: 795, assets: 328 },
 ] as const;
 
 function hasStructuredSubclassFeatures(data: unknown): boolean {
@@ -87,7 +87,7 @@ describe("additional migrated System Packages", () => {
       }
       if (item.directory === "tttri") {
         const domainCards = loaded.candidate?.document.resources.filter((resource) => resource.template.id === "领域卡") ?? [];
-        expect(domainCards).toHaveLength(236);
+        expect(domainCards).toHaveLength(278);
         expect(domainCards.every((resource) => /^领域卡\/[^/]+\/[^/]+\.json$/u.test(resource.path))).toBe(true);
         const armor = loaded.candidate?.document.resources.filter((resource) => resource.template.id === "护甲") ?? [];
         expect(armor).toHaveLength(34);
@@ -99,7 +99,7 @@ describe("additional migrated System Packages", () => {
           重度伤害阈值: "18", 严重伤害阈值: "48", 护甲值: "8", 特性名称: "困难", 特性描述: "所有角色属性以及闪避值-1",
         });
         const subclasses = loaded.candidate?.document.resources.filter((resource) => resource.template.id === "罗德岛子职") ?? [];
-        expect(subclasses).toHaveLength(350);
+        expect(subclasses).toHaveLength(365);
         expect(subclasses.every((resource) => resource.template.version === "1.0.0")).toBe(true);
         for (const name of [
           "排陷手", "破术者", "收割者", "卫盟者", "回环射手", "塑灵术师", "游击手", "行商",
@@ -156,7 +156,10 @@ describe("additional migrated System Packages", () => {
         expect(elementDamageText).toContain("元素伤害：特殊伤害类型");
         expect(elementDamageText).not.toContain("\n\n");
         expect(elementDamageText.split("\n")).toHaveLength(6);
-        expect(subclasses.filter((resource) => JSON.stringify(resource.data).includes("神经损伤："))).toEqual([]);
+        // 本源近卫每阶的元素损伤表都带独占数值，不属于可抽走的重复清单，因此只有它保留原文。
+        const elementLists = subclasses.filter((resource) => JSON.stringify(resource.data).includes("神经损伤："));
+        expect(elementLists).toHaveLength(4);
+        expect(elementLists.every((resource) => (resource.data as Record<string, unknown>).名称 === "本源近卫")).toBe(true);
         expect(subclasses.filter((resource) => JSON.stringify(resource.data).includes("详情见其他资源里的元素损伤卡"))).toHaveLength(12);
       }
     }
@@ -263,7 +266,7 @@ describe("additional migrated System Packages", () => {
         inventory: empty.character.values.inventory,
       });
       const subclassLibrary = loaded.package.resourceLibraries!.find((library) => library.ID === "subclasses")!;
-      expect(subclassLibrary.entries).toHaveLength(350);
+      expect(subclassLibrary.entries).toHaveLength(365);
       const elite = subclassLibrary.entries.find((entry) => entry.ID.endsWith(":子职:术师:荒野术师:T4Y"))!;
       const eliteCharacter = applyResourceSelectionToDraft(empty, loaded.package, "pick-subclass-t1", "subclasses", [elite]).characterData;
       expect(eliteCharacter.character.values).toMatchObject({
