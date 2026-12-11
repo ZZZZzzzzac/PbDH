@@ -5,6 +5,27 @@
 
 `v0.1.28`–`v0.1.51` 于 2026-11-13 依据 tag、GitHub Release / Deploy Release 运行记录与提交历史补记；这些版本的 Release 构建与部署记录均为成功，未保留当时的人工验证细节。
 
+## v0.1.53 — 2026-12-12 02:10:47
+
+- 状态：已部署，公网版本与 API 健康检查通过。
+- 代码 commit：[f1ee93a](https://github.com/ZZZZzzzzac/PbDH/commit/f1ee93a7adf263a6d1883a9a22d102f5ee3c1e22)。
+- 上一部署：`v0.1.52` / `f94238c`。
+- [Release](https://github.com/ZZZZzzzzac/PbDH/releases/tag/v0.1.53) · [构建记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/48843766737) · [部署记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/48844318946) · [完整差异](https://github.com/ZZZZzzzzac/PbDH/compare/v0.1.52...v0.1.53)。
+
+### 新增与调整
+
+- 罗德岛旅记资源包 2.1.9 → 2.1.10：新增暗流、聚焦两个次选领域各 21 张领域卡（含当日更新的卡面美术），以及近卫〖解放者〗〖撼地者〗〖本源近卫〗各五阶共 15 条子职资源；资源 738 → 795，资产 286 → 328。
+- 次领域下拉补入暗流、聚焦：领域卡筛选按该选项匹配 `领域`，缺项会让新领域卡在选择器里被过滤掉。
+- 本源近卫每阶的元素损伤表数值不同，保留原文渲染，未替换为「详情见其他资源里的元素损伤卡」。
+- 预置摘要同步至 `sha256:ec596b2f…`，既有安装按摘要自动重装资源包。
+- 本次合并了 origin/main 的 7 个提交（资源选择器筛选缓存、HTML 导出头像、自由字段命名提交、职业模板 63:88 锁定等），发布制品包含这些修复。
+
+### 验证
+
+- 本地 `npm run verify` 通过（合并后的完整工作树）。
+- Release 工作流完成完整验证与双基路径构建；Deploy 工作流完成制品摘要核对、启动与公网版本校验。
+- 部署后 `/pbdh/` 的版本 meta 为 `0.1.53`，`/api/health` 返回 `ok`，`/pbdh/system-packages/tttri/resources/tttri.pbres` 对外为 29,540,536 字节（新包）。
+
 ## v0.1.52 — 2026-11-13 17:04:24
 
 - 状态：已部署，公网版本与 API 健康检查通过。
