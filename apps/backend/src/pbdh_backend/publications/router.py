@@ -403,6 +403,7 @@ def get_publication(
 
 @router.get("/{publication_id}/download")
 def download_publication(
+    request: Request,
     publication_id: str,
     authenticated: AuthenticatedAccount | None = Depends(optional_active_account),
     publication_service: PublicationService = Depends(service),
@@ -425,10 +426,18 @@ def download_publication(
             .get("name", package_name)
         )
     archive_name = _safe_archive_name(str(package_name))
+    origin = request.headers.get("origin")
+    cors_headers = {"Vary": "Origin"}
+    if authenticated is None and origin in (
+        "https://dhsheet.top",
+        "https://codex-dhsheet-p8-5.dhsheet.pages.dev",
+    ):
+        cors_headers["Access-Control-Allow-Origin"] = origin
     return Response(
         archive,
         media_type="application/vnd.pbdh.resource-package+zip",
         headers={
+            **cors_headers,
             "Content-Disposition": (
                 f'attachment; filename="resource-package.pbres"; '
                 f"filename*=UTF-8''{quote(archive_name)}"
