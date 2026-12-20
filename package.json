@@ -2,6 +2,7 @@
   "name": "pbdh",
   "version": "0.0.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "packageManager": "npm@11.11.0",
   "engines": {
