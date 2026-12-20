@@ -1,5 +1,7 @@
 # PbDH
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 围绕 Powered by Daggerheart 生态构建的桌游工具 monorepo。
 
 ## 环境
