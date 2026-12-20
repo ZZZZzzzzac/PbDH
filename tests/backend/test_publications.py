@@ -249,6 +249,17 @@ def test_authenticated_development_publish_is_anonymously_discoverable_and_downl
     assert loaded["diagnostics"] == []
     assert loaded["candidate"] == {"document": expected_document, "media": media}
 
+    url = f"/api/publications/{publication_id}/download"
+    assert "access-control-allow-origin" not in download.headers
+    for origin in ("https://dhsheet.top", "https://codex-dhsheet-p8-5.dhsheet.pages.dev"):
+        response = api.get(url, headers={"Origin": origin})
+        assert response.content == download.content
+        assert response.headers["access-control-allow-origin"] == origin
+        assert "Origin" in response.headers["vary"]
+        assert "access-control-allow-credentials" not in response.headers
+    for origin in ("https://dhsheet.top.example.org", "https://other.dhsheet.pages.dev", "null"):
+        assert "access-control-allow-origin" not in api.get(url, headers={"Origin": origin}).headers
+
 
 def test_logged_in_non_author_can_download_a_public_package(tmp_path: Path) -> None:
     api = client(tmp_path)
@@ -905,7 +916,12 @@ def test_publication_lifecycle_is_server_authoritative_and_rejects_unrelated_acc
         f"/api/publications/{publication_id}/media/{document['assets'][0]['id']}",
         headers=outsider,
     ).status_code == 404
-    assert api.get(f"/api/publications/{publication_id}/download", headers=owner).content == updated_archive
+    url = f"/api/publications/{publication_id}/download"
+    origin = {"Origin": "https://dhsheet.top"}
+    assert api.get(url, headers=origin).status_code == 404
+    private_download = api.get(url, headers={**owner, **origin})
+    assert private_download.content == updated_archive
+    assert "access-control-allow-origin" not in private_download.headers
     assert api.get(
         f"/api/publications/{publication_id}/media/{document['assets'][0]['id']}",
         headers=owner,
