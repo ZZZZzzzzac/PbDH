@@ -71,6 +71,7 @@ import {
 } from "./creator-layout.tsx";
 export { storedColumnShare, type CreatorAppMode } from "./creator-layout.tsx";
 import { resourceTitle } from "./resource-preview.tsx";
+import { collectWorkspaceAdversaries, isAdversaryResource } from "./dhol-adversary-delivery.ts";
 import { matchesResourceSearchQuery, parseResourceSearchQuery } from "./resource-search-query.ts";
 import {
   creatorMarketHandoffMismatch,
@@ -1765,6 +1766,20 @@ export function CreatorWorkspacePrototype({
         if (folder) requestPackageCopy([{ workspaceKey: command.workspaceKey, resourceIds: [], folderId: folder.id }], folder.name);
         return;
       }
+      case "send-folder-to-dhol": {
+        const owner = workspaces.find((workspace) => workspace.key === command.workspaceKey);
+        const folder = owner?.folders.find((candidate) => candidate.id === command.folderId);
+        if (owner && folder) {
+          setTabletopContextMenu(null);
+          setDialog({
+            kind: "send-to-dhol",
+            targetKind: "folder",
+            targetName: folder.name,
+            adversaries: collectWorkspaceAdversaries(owner, folder.id),
+          });
+        }
+        return;
+      }
       case "delete-node": requestWorkspaceNodeDeletion(command.node, command.workspaceKey); return;
     }
   }
@@ -1881,6 +1896,19 @@ export function CreatorWorkspacePrototype({
       }
       case "edit-package": void openPackageMetadataDialog(command.workspaceKey); return;
       case "upgrade-templates": setTabletopContextMenu(null); setDialog({ kind: "template-upgrade", workspaceKey: command.workspaceKey }); return;
+      case "send-workspace-to-dhol": {
+        const workspace = workspaces.find((item) => item.key === command.workspaceKey);
+        if (workspace) {
+          setTabletopContextMenu(null);
+          setDialog({
+            kind: "send-to-dhol",
+            targetKind: "workspace",
+            targetName: workspace.document.package.name,
+            adversaries: collectWorkspaceAdversaries(workspace),
+          });
+        }
+        return;
+      }
       case "delete-package": requestWorkspacePackageDeletion(command.workspaceKey); return;
       case "place-selected": placeSelectedTabletopResources(); return;
       case "delete-selected-resources": requestSelectedResourceDeletion(); return;
@@ -1889,6 +1917,20 @@ export function CreatorWorkspacePrototype({
       case "open-resource-tab": pinWorkspaceTab(command.resourceId, command.workspaceKey); changeAppMode("creator"); setTabletopContextMenu(null); return;
       case "duplicate-resource": duplicateResource(command.resourceId, command.workspaceKey); return;
       case "copy-resource": requestResourcePackageCopy(command.resourceId, command.workspaceKey); return;
+      case "send-resource-to-dhol": {
+        const workspace = workspaces.find((item) => item.key === command.workspaceKey);
+        const target = workspace?.document.resources.find((candidate) => candidate.id === command.resourceId);
+        if (target && isAdversaryResource(target)) {
+          setTabletopContextMenu(null);
+          setDialog({
+            kind: "send-to-dhol",
+            targetKind: "resource",
+            targetName: resourceTitle(target),
+            adversaries: [target],
+          });
+        }
+        return;
+      }
       case "delete-resource": requestWorkspaceNodeDeletion({ kind: "resource", id: command.resourceId }, command.workspaceKey); return;
       case "view-instance": if (selectedInstance) setDetailTabletopInstanceId(selectedInstance.id); setTabletopContextMenu(null); return;
       case "edit-instance": setTabletopView("instance-editor"); setTabletopContextMenu(null); return;

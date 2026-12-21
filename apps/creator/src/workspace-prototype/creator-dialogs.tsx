@@ -14,6 +14,7 @@ import type { TemplateCoreCapability } from "@pbdh/templates/core";
 import { currentTemplateReferences, listTemplateUpgradeRows, loadTemplateCore } from "@pbdh/templates/core/lazy";
 
 import { Field } from "./creator-controls.tsx";
+import { DholAdversaryDialog } from "./DholAdversaryDialog.tsx";
 import { isSemanticVersion } from "./creator-file-actions.ts";
 import { publicationLicenses, type PublicationCoverDraft } from "./creator-publication.ts";
 import type { WorkspaceResourceSelection } from "./gm-tabletop-session.ts";
@@ -23,7 +24,7 @@ import {
   creatorDiagnosticMessage,
 } from "./publication-feedback.ts";
 import { TemplateIcon } from "./TemplateIcon.tsx";
-import type { CreatorWorkspace, WorkspaceNodeRef } from "./workspace-model.ts";
+import type { CreatorWorkspace, WorkspaceNodeRef, WorkspaceResource } from "./workspace-model.ts";
 
 export type CloudDocumentKind = Extract<LocalDocumentKind, "creator-workspace" | "gm-tabletop-document">;
 export type CreatorOperation = "cloud-sync" | "cloud-conflict" | "trash-workspace" | "trash-tabletop" | "duplicate-tabletop" | "read-tabletop" | "import-tabletop" | "export-tabletop" | "read-package" | "import-package" | "convert-package" | "export-package" | "export-package-pdf" | "publication-cover" | "upgrade-templates" | "prepare-tabletop";
@@ -58,6 +59,7 @@ export type CreatorDialogState =
   | { kind: "tabletop-import-conflict"; incoming: TabletopDocumentCandidate }
   | { kind: "sync-document"; documentKind: CloudDocumentKind; documentId: string; name: string }
   | { kind: "cloud-conflict"; documentKind: CloudDocumentKind; documentId: string; name: string }
+  | { kind: "send-to-dhol"; targetKind: "resource" | "folder" | "workspace"; targetName: string; adversaries: readonly WorkspaceResource[] }
   | null;
 
 export type CreatorDialogCommand =
@@ -134,6 +136,15 @@ export function CreatorDialogs({
   execute(command: CreatorDialogCommand): void;
 }) {
   if (!dialog) return null;
+
+  if (dialog.kind === "send-to-dhol") {
+    return <DholAdversaryDialog
+      targetKind={dialog.targetKind}
+      targetName={dialog.targetName}
+      adversaries={dialog.adversaries}
+      onClose={() => execute({ type: "close" })}
+    />;
+  }
 
   if (dialog.kind === "template-upgrade") {
     const workspace = snapshot.workspaces.find((item) => item.key === dialog.workspaceKey);
