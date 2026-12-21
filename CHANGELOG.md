@@ -5,6 +5,24 @@
 
 `v0.1.28`–`v0.1.51` 于 2026-11-13 依据 tag、GitHub Release / Deploy Release 运行记录与提交历史补记；这些版本的 Release 构建与部署记录均为成功，未保留当时的人工验证细节。
 
+## v0.1.54 — 2026-12-21 10:46:36
+
+- 状态：已部署，公网版本与 API 健康检查通过。
+- 代码 commit：[f48e16c](https://github.com/ZZZZzzzzac/PbDH/commit/f48e16c3bb9404fe6a33b5dc3c249c3b5782e859)。
+- 上一部署：`v0.1.53` / `f1ee93a`。
+- [Release](https://github.com/ZZZZzzzzac/PbDH/releases/tag/v0.1.54) · [构建记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/50716219818) · [部署记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/50716519800) · [完整差异](https://github.com/ZZZZzzzzac/PbDH/compare/v0.1.53...v0.1.54)。
+
+### 新增与调整
+
+- 公开资源包下载接口为 `https://dhsheet.top` 与 `https://codex-dhsheet-p8-5.dhsheet.pages.dev` 开放匿名跨域读取：仅在匿名公开下载成功时回显对应 `Access-Control-Allow-Origin`，并带 `Vary: Origin`；其他来源、已登录请求与下架后的匿名请求不获得跨域授权，不启用凭据。
+- 仓库许可证更新为 MIT + NO CLAUDE License（MITNC-1.0），补充 README 许可证徽章与 `package.json` 许可证声明。
+
+### 验证
+
+- 本地发布模块后端测试 `tests/backend/test_publications.py` 44 项通过。
+- Release 工作流完成完整 `npm run verify`、双基路径构建与 GitHub Release 发布；Deploy 工作流完成制品摘要核对、启动与公网版本校验。
+- 部署后 `/pbdh/` 的版本 meta 为 `0.1.54`，`/api/health` 返回 `ok`；真实公开资源包下载在 `https://dhsheet.top` 与 `https://codex-dhsheet-p8-5.dhsheet.pages.dev` 请求下返回对应跨域头和 `Vary: Origin`，非白名单来源与无 Origin 请求不返回跨域头。
+
 ## v0.1.53 — 2026-12-12 02:10:47
 
 - 状态：已部署，公网版本与 API 健康检查通过。
