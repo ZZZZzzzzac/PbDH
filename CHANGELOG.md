@@ -5,6 +5,25 @@
 
 `v0.1.28`–`v0.1.51` 于 2026-11-13 依据 tag、GitHub Release / Deploy Release 运行记录与提交历史补记；这些版本的 Release 构建与部署记录均为成功，未保留当时的人工验证细节。
 
+## v0.1.55 — 2026-12-25 17:35:42
+
+- 状态：已部署，公网版本与 API 健康检查通过。
+- 代码 commit：[a30ed10](https://github.com/ZZZZzzzzac/PbDH/commit/a30ed10871da4bd88d34ddd88595885b36a52464)。
+- 上一部署：`v0.1.54` / `f48e16c`。
+- [Release](https://github.com/ZZZZzzzzac/PbDH/releases/tag/v0.1.55) · [构建记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/51763372766) · [部署记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/51763906964) · [完整差异](https://github.com/ZZZZzzzzac/PbDH/compare/v0.1.54...v0.1.55)。
+
+### 新增与调整
+
+- Creator / GM 桌面左侧资源树支持「发送到匕首港」：单张敌人卡或文件夹、资源包中的全部敌人卡可按顺序投递到 DHOL 在线面板，使用 6 位房间码并记忆上次房间码；单卡网络失败重试复用 `Idempotency-Key`，批量投递展示实时进度与成功/失败汇总，空目录给出提示并禁用发送。
+- 部署配置同步搬瓦工新 IP `199.168.140.92`：更新 GitHub Environment 的 `DEPLOY_HOST`、`DEPLOY_KNOWN_HOSTS`，以及部署文档和 IP 预览 Nginx 配置。
+
+### 验证
+
+- PR #83 提交 `6bdded5` 上本地 `npm run verify` 通过：边界与行尾检查、1634 项 TypeScript 测试、187 项 Python 测试、类型检查、渲染测量和生产构建。
+- Release 工作流完成完整验证、双基路径构建与 GitHub Release 发布；Deploy 工作流通过新服务器部署，核对制品摘要、启动健康检查与公网版本。
+- 部署后 `/pbdh/` 的版本 meta 为 `0.1.55`，`/api/health` 返回 `ok`；新服务器 `pbdh-platform` 与 `nginx` 均为 active，版本目录已切到 `0.1.55`。
+- DHOL 线上 CORS 预检允许 `https://daggerheart.cn` 调用 `POST /api/v2/rooms/:code/enemies` 并携带 `Content-Type` 与 `Idempotency-Key`；未向真实房间写入合成敌人。
+
 ## v0.1.54 — 2026-12-21 10:46:36
 
 - 状态：已部署，公网版本与 API 健康检查通过。
