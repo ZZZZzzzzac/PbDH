@@ -3,6 +3,7 @@ import type { TabletopDocumentModel } from "@pbdh/tabletop/core";
 import { TabletopContextMenu } from "@pbdh/tabletop/react";
 
 import type { CreatorAppMode } from "./creator-layout.tsx";
+import { isAdversaryResource } from "./dhol-adversary-delivery.ts";
 import type { WorkspaceResourceSelection } from "./gm-tabletop-session.ts";
 import type { CreatorWorkspace } from "./workspace-model.ts";
 
@@ -18,9 +19,9 @@ type TabletopInstance = TabletopDocumentModel["instances"][number];
 export type CreatorContextMenuCommand =
   | { type: "export-package-pdf"; workspaceKey: string }
   | { type: "close" | "new-package" | "import-package" | "export-package" | "publish-package" | "new-resource" | "new-folder" }
-  | { type: "sync-workspace" | "resolve-workspace-conflict" | "edit-package" | "upgrade-templates" | "delete-package"; workspaceKey: string }
+  | { type: "sync-workspace" | "resolve-workspace-conflict" | "edit-package" | "upgrade-templates" | "send-workspace-to-dhol" | "delete-package"; workspaceKey: string }
   | { type: "place-selected" | "delete-selected-resources" }
-  | { type: "place-resource" | "open-resource" | "open-resource-tab" | "duplicate-resource" | "copy-resource" | "delete-resource"; workspaceKey: string; resourceId: string }
+  | { type: "place-resource" | "open-resource" | "open-resource-tab" | "duplicate-resource" | "copy-resource" | "send-resource-to-dhol" | "delete-resource"; workspaceKey: string; resourceId: string }
   | { type: "view-instance" | "edit-instance" | "duplicate-instance" | "delete-instances" | "rotate-instance" | "flip-instance" }
   | { type: "sync-tabletop" | "resolve-tabletop-conflict" | "rename-tabletop" | "duplicate-tabletop" | "import-tabletop" | "export-tabletop" | "print-tabletop" | "arrange-tabletop" | "expand-tabletop" | "clear-tabletop" | "delete-tabletop" };
 
@@ -52,7 +53,7 @@ export function CreatorContextMenus({
     x={state.x}
     y={state.y}
     estimatedWidth={210}
-    estimatedHeight={260}
+    estimatedHeight={295}
     onClose={() => execute({ type: "close" })}
   >
     {(snapshot.workspaceSync.get(state.workspaceKey)?.scope ?? "local-only") === "local-only" && <button type="button" role="menuitem" onClick={() => execute({ type: "sync-workspace", workspaceKey: state.workspaceKey })}>同步到云端</button>}
@@ -62,6 +63,7 @@ export function CreatorContextMenus({
     <button type="button" role="menuitem" onClick={() => execute({ type: "import-package" })}>导入 .pbres</button>
     <button type="button" role="menuitem" onClick={() => execute({ type: "export-package" })}>导出 .pbres</button>
     <button type="button" role="menuitem" onClick={() => execute({ type: "export-package-pdf", workspaceKey: state.workspaceKey })}>导出为 PDF</button>
+    <button type="button" role="menuitem" onClick={() => execute({ type: "send-workspace-to-dhol", workspaceKey: state.workspaceKey })}>发送到匕首港</button>
     <button type="button" role="menuitem" onClick={() => execute({ type: "edit-package", workspaceKey: state.workspaceKey })}>编辑资源包信息</button>
     <button type="button" role="menuitem" onClick={() => execute({ type: "upgrade-templates", workspaceKey: state.workspaceKey })}>升级模板</button>
     <button type="button" role="menuitem" onClick={() => execute({ type: "publish-package" })}>发布到资源市场</button>
@@ -72,29 +74,39 @@ export function CreatorContextMenus({
     <button type="button" role="menuitem" onClick={() => execute({ type: "delete-package", workspaceKey: state.workspaceKey })}>删除资源包</button>
   </TabletopContextMenu>;
 
-  if (state.kind === "resource") return <TabletopContextMenu
-    className="context-menu resource-context-menu"
-    x={state.x}
-    y={state.y}
-    estimatedWidth={230}
-    estimatedHeight={snapshot.resourceMultiSelect ? 260 : 190}
-    onClose={() => execute({ type: "close" })}
-  >
-    {snapshot.appMode === "gm" && snapshot.activeTabletop && snapshot.tabletopView === "canvas" && snapshot.resourceMultiSelect && snapshot.selectedWorkspaceResources.length > 0 && <>
-      <button type="button" role="menuitem" onClick={() => execute({ type: "place-selected" })}>批量放到当前桌面（{snapshot.selectedWorkspaceResources.length}）</button><i />
-    </>}
-    {snapshot.appMode === "gm" && snapshot.activeTabletop && snapshot.tabletopView === "canvas" && !snapshot.resourceMultiSelect && <>
-      <button type="button" role="menuitem" onClick={() => execute({ type: "place-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>放到当前桌面</button><i />
-    </>}
-    <button type="button" role="menuitem" onClick={() => execute({ type: "open-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>打开</button>
-    <button type="button" role="menuitem" onClick={() => execute({ type: "open-resource-tab", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>在新标签页打开</button>
-    <i />
-    <button type="button" role="menuitem" onClick={() => execute({ type: "duplicate-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>复制</button>
-    <button type="button" role="menuitem" onClick={() => execute({ type: "copy-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>复制到资源包…</button>
-    {snapshot.resourceMultiSelect && snapshot.selectedWorkspaceResources.length > 0
-      ? <button type="button" role="menuitem" className="delete" onClick={() => execute({ type: "delete-selected-resources" })}>删除已选（{snapshot.selectedWorkspaceResources.length}）</button>
-      : <button type="button" role="menuitem" className="delete" onClick={() => execute({ type: "delete-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>删除</button>}
-  </TabletopContextMenu>;
+  if (state.kind === "resource") {
+    const targetResource = snapshot.workspaces
+      .find((workspace) => workspace.key === state.workspaceKey)
+      ?.document.resources.find((candidate) => candidate.id === state.resourceId);
+    const canSendAdversaryToDhol = !snapshot.resourceMultiSelect
+      && Boolean(targetResource && isAdversaryResource(targetResource));
+    return <TabletopContextMenu
+      className="context-menu resource-context-menu"
+      x={state.x}
+      y={state.y}
+      estimatedWidth={230}
+      estimatedHeight={snapshot.resourceMultiSelect ? 260 : canSendAdversaryToDhol ? 225 : 190}
+      onClose={() => execute({ type: "close" })}
+    >
+      {snapshot.appMode === "gm" && snapshot.activeTabletop && snapshot.tabletopView === "canvas" && snapshot.resourceMultiSelect && snapshot.selectedWorkspaceResources.length > 0 && <>
+        <button type="button" role="menuitem" onClick={() => execute({ type: "place-selected" })}>批量放到当前桌面（{snapshot.selectedWorkspaceResources.length}）</button><i />
+      </>}
+      {snapshot.appMode === "gm" && snapshot.activeTabletop && snapshot.tabletopView === "canvas" && !snapshot.resourceMultiSelect && <>
+        <button type="button" role="menuitem" onClick={() => execute({ type: "place-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>放到当前桌面</button><i />
+      </>}
+      {canSendAdversaryToDhol && <>
+        <button type="button" role="menuitem" onClick={() => execute({ type: "send-resource-to-dhol", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>发送到匕首港</button><i />
+      </>}
+      <button type="button" role="menuitem" onClick={() => execute({ type: "open-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>打开</button>
+      <button type="button" role="menuitem" onClick={() => execute({ type: "open-resource-tab", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>在新标签页打开</button>
+      <i />
+      <button type="button" role="menuitem" onClick={() => execute({ type: "duplicate-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>复制</button>
+      <button type="button" role="menuitem" onClick={() => execute({ type: "copy-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>复制到资源包…</button>
+      {snapshot.resourceMultiSelect && snapshot.selectedWorkspaceResources.length > 0
+        ? <button type="button" role="menuitem" className="delete" onClick={() => execute({ type: "delete-selected-resources" })}>删除已选（{snapshot.selectedWorkspaceResources.length}）</button>
+        : <button type="button" role="menuitem" className="delete" onClick={() => execute({ type: "delete-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>删除</button>}
+    </TabletopContextMenu>;
+  }
 
   if (state.kind === "instance") return <TabletopContextMenu
     className="context-menu instance-context-menu"

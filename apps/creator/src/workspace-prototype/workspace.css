@@ -276,6 +276,28 @@
 .empty-workspace h1 { margin: 0; font-size: 18px; }
 .empty-workspace > div { display: flex; gap: 8px; }
 
+.dhol-adversary-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid #b6aa9d; border-radius: 10px; color: #2b241f; background: #fbf9f5; box-shadow: 0 18px 50px rgba(33, 21, 15, .26); }
+.dhol-adversary-dialog::backdrop { background: rgba(24, 18, 14, .58); }
+.dhol-adversary-dialog form { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.dhol-adversary-dialog__header, .dhol-adversary-dialog__body, .dhol-adversary-dialog__actions { padding: 18px 22px; }
+.dhol-adversary-dialog__header { border-bottom: 1px solid #dfd7cc; }
+.dhol-adversary-dialog__header h2 { margin: 0 0 8px; font-size: 18px; }
+.dhol-adversary-dialog__header p { margin: 0; color: #62574e; font-size: 13px; overflow-wrap: anywhere; }
+.dhol-adversary-dialog__body { display: grid; gap: 10px; overflow-y: auto; min-height: 0; }
+.dhol-adversary-dialog__body label { font-size: 13px; font-weight: 700; }
+.dhol-adversary-dialog__body input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #a69a8d; border-radius: 6px; color: inherit; background: #fff; font: 600 18px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .16em; text-align: center; }
+.dhol-adversary-dialog__body input:focus-visible { outline: 3px solid #641f1d55; outline-offset: 2px; }
+.dhol-adversary-dialog__hint, .dhol-adversary-dialog__progress { margin: 0; color: #62574e; font-size: 13px; line-height: 1.5; }
+.dhol-adversary-dialog__error, .dhol-adversary-dialog__success { margin: 0; padding: 10px 12px; border-radius: 6px; font-size: 13px; line-height: 1.5; }
+.dhol-adversary-dialog__error { color: #842323; background: #fff0ef; }
+.dhol-adversary-dialog__success { color: #176641; background: #e8f7ef; }
+.dhol-adversary-dialog__failures { margin: 0; padding: 8px 12px 8px 26px; border-radius: 6px; color: #842323; background: #fff0ef; font-size: 12px; line-height: 1.5; max-height: 140px; overflow-y: auto; }
+.dhol-adversary-dialog__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid #dfd7cc; }
+.dhol-adversary-dialog__actions button, .dhol-adversary-dialog__open-panel { box-sizing: border-box; min-height: 36px; padding: 0 14px; border: 1px solid #b6aa9d; border-radius: 6px; color: #3c332d; background: #f7f4ef; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+.dhol-adversary-dialog__actions button.primary { border-color: #641f1d; color: #fff; background: #641f1d; }
+.dhol-adversary-dialog__actions button:disabled { cursor: default; opacity: .45; }
+.dhol-adversary-dialog__open-panel { margin-right: auto; }
+
 @media (max-width: 1220px) {
   body { overflow: auto; }
   .creator-prototype { min-height: 100vh; height: auto; overflow: visible; }

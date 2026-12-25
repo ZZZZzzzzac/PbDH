@@ -36,6 +36,7 @@ export function WorkspaceTree({
   onResourceContextMenu,
   onRootContextMenu,
   onCopyFolder,
+  onSendFolderToDhol,
   resourceTitle,
   renderResourceIcon,
   compareResources,
@@ -56,6 +57,7 @@ export function WorkspaceTree({
   onResourceContextMenu: (resourceId: string, x: number, y: number) => void;
   onRootContextMenu: (x: number, y: number) => void;
   onCopyFolder?: (folderId: string) => void;
+  onSendFolderToDhol?: (folderId: string) => void;
   resourceTitle: (resource: WorkspaceResource) => string;
   renderResourceIcon: (resource: WorkspaceResource) => ReactNode;
   compareResources?: (left: WorkspaceResource, right: WorkspaceResource) => number;
@@ -213,6 +215,7 @@ export function WorkspaceTree({
     {menu && <TabletopContextMenu className="context-menu workspace-node-menu" x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
       {menu.node.kind === "folder" && <button type="button" role="menuitem" onClick={() => beginRename(menu.node.id)}>重命名</button>}
       {menu.node.kind === "folder" && onCopyFolder && <button type="button" role="menuitem" onClick={() => { onCopyFolder(menu.node.id); setMenu(null); }}>复制到资源包…</button>}
+      {menu.node.kind === "folder" && onSendFolderToDhol && <button type="button" role="menuitem" onClick={() => { onSendFolderToDhol(menu.node.id); setMenu(null); }}>发送到匕首港</button>}
       <button type="button" role="menuitem" className="delete" onClick={() => { onDeleteNode(menu.node); setMenu(null); }}>删除</button>
     </TabletopContextMenu>}
   </>;
