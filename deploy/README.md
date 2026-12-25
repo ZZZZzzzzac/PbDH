@@ -3,18 +3,21 @@
 ## 当前目标：搬瓦工正式部署
 
 从 v0.1.10 起，`Deploy Release` 使用独立 GitHub Environment
-`bandwagon-preview`，部署到 `192.243.116.94`（AlmaLinux 9.7 x86_64）。
+`bandwagon-preview`，部署到 `199.168.140.92`（AlmaLinux 9.7 x86_64）。
+2026-12-25 搬瓦工公网 IP 已从 `192.243.116.94` 迁移到 `199.168.140.92`；GitHub
+Environment 的 `DEPLOY_HOST` 与 `DEPLOY_KNOWN_HOSTS` 已同步到新地址，
+`Daggerheart_VPS/servers/bandwagon-192.243.116.94/` 目录名沿用历史 IP。
 Release 使用 Python 3.11 的 Linux 二进制依赖，新机通过
 `/usr/bin/python3.11` 运行；切换前会实际导入二进制依赖检查兼容性。
 Python 3.10 的旧制品不能直接作为新机回滚版本。
 
-- `DEPLOY_HOST=192.243.116.94`，`DEPLOY_USER=root`。
+- `DEPLOY_HOST=199.168.140.92`，`DEPLOY_USER=root`。
 - `DEPLOY_PATH=/var/www/pbdh-platform`。
 - `PUBLIC_URL=https://daggerheart.cn/pbdh/`。
 - SSH key 与 known hosts 只存该 Environment 的 Secrets。
 - `deploy/bandwagon-preview.conf` 管理 IP HTTP 测试入口，保留既有 SRD 路径。
 - 新机数据位于 `/var/lib/pbdh-platform`，已完成旧站停写后的最终一致性同步；正式账号配置已恢复。
-- `deploy/bandwagon-preview-tls.conf` 提供临时 HTTPS 与 API 入口，支持 WebCrypto；不要用 HTTP IP 地址验收玩家车卡器。
+- `deploy/bandwagon-preview-tls.conf` 仅保留旧 IP 的临时 HTTPS 配置，当前未启用；不要用 HTTP IP 地址验收玩家车卡器。
 - Let's Encrypt 证书通过 webroot 签发；`pbdh-preview-cert-renew.timer` 每日两次检查续期，续期后重载 Nginx。
 - 公网 HTTP 仅供连通性测试，API 除 health 外为 403；完整功能测试使用上述 HTTPS 地址。
 - 正式域名已切到新机。`Inspect public routes` 只读检查新机服务，不再修改旧机路由。
