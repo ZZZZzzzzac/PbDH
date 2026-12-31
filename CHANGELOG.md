@@ -5,6 +5,24 @@
 
 `v0.1.28`–`v0.1.51` 于 2026-11-13 依据 tag、GitHub Release / Deploy Release 运行记录与提交历史补记；这些版本的 Release 构建与部署记录均为成功，未保留当时的人工验证细节。
 
+## v0.1.56 — 2026-12-31 09:50:44
+
+- 状态：已部署，公网版本与 API 健康检查通过。
+- 代码 commit：[8ae3a05](https://github.com/ZZZZzzzzac/PbDH/commit/8ae3a05a49d099d832d428948c239dd6bdad2f27)。
+- 上一部署：`v0.1.55` / `a30ed10`。
+- [Release](https://github.com/ZZZZzzzzac/PbDH/releases/tag/v0.1.56) · [构建记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/52881078789) · [部署记录](https://github.com/ZZZZzzzzac/PbDH/actions/runs/52881587806) · [完整差异](https://github.com/ZZZZzzzzac/PbDH/compare/v0.1.55...v0.1.56)。
+
+### 新增与调整
+
+- 卡牌工坊和 GM 桌面的资源树支持将单张环境卡发送到匕首港，也可从文件夹或资源包批量发送敌人卡和环境卡。
+- 投递时校验回执与成功数量。同一弹窗内向同一房间重试时，跳过已确认送达的卡片。若部分环境卡已送达且回执无法唯一识别卡片，提示在房间核对后单独发送。
+
+### 验证
+
+- 本地和 Release 工作流均通过 `npm run verify`。部署工作流通过制品摘要校验、服务启动和公网检查。
+- 公网 `/pbdh/` 显示版本 `0.1.56`，前端入口脚本返回 HTTP 200，`/api/health` 返回 `ok`。
+- 匕首港敌人卡与环境卡接口的跨域预检均允许正式域名携带 `Content-Type` 和 `Idempotency-Key` 发送 POST 请求。未向真实房间写入测试卡片。
+
 ## v0.1.55 — 2026-12-25 17:35:42
 
 - 状态：已部署，公网版本与 API 健康检查通过。
