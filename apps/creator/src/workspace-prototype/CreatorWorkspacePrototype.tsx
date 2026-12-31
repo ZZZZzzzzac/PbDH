@@ -71,7 +71,12 @@ import {
 } from "./creator-layout.tsx";
 export { storedColumnShare, type CreatorAppMode } from "./creator-layout.tsx";
 import { resourceTitle } from "./resource-preview.tsx";
-import { collectWorkspaceAdversaries, isAdversaryResource } from "./dhol-adversary-delivery.ts";
+import {
+  collectWorkspaceDholResources,
+  isAdversaryResource,
+  isDholDeliverableResource,
+  isEnvironmentResource,
+} from "./dhol-adversary-delivery.ts";
 import { matchesResourceSearchQuery, parseResourceSearchQuery } from "./resource-search-query.ts";
 import {
   creatorMarketHandoffMismatch,
@@ -1770,12 +1775,14 @@ export function CreatorWorkspacePrototype({
         const owner = workspaces.find((workspace) => workspace.key === command.workspaceKey);
         const folder = owner?.folders.find((candidate) => candidate.id === command.folderId);
         if (owner && folder) {
+          const { adversaries, environments } = collectWorkspaceDholResources(owner, folder.id);
           setTabletopContextMenu(null);
           setDialog({
             kind: "send-to-dhol",
             targetKind: "folder",
             targetName: folder.name,
-            adversaries: collectWorkspaceAdversaries(owner, folder.id),
+            adversaries,
+            environments,
           });
         }
         return;
@@ -1899,12 +1906,14 @@ export function CreatorWorkspacePrototype({
       case "send-workspace-to-dhol": {
         const workspace = workspaces.find((item) => item.key === command.workspaceKey);
         if (workspace) {
+          const { adversaries, environments } = collectWorkspaceDholResources(workspace);
           setTabletopContextMenu(null);
           setDialog({
             kind: "send-to-dhol",
             targetKind: "workspace",
             targetName: workspace.document.package.name,
-            adversaries: collectWorkspaceAdversaries(workspace),
+            adversaries,
+            environments,
           });
         }
         return;
@@ -1920,13 +1929,14 @@ export function CreatorWorkspacePrototype({
       case "send-resource-to-dhol": {
         const workspace = workspaces.find((item) => item.key === command.workspaceKey);
         const target = workspace?.document.resources.find((candidate) => candidate.id === command.resourceId);
-        if (target && isAdversaryResource(target)) {
+        if (target && isDholDeliverableResource(target)) {
           setTabletopContextMenu(null);
           setDialog({
             kind: "send-to-dhol",
             targetKind: "resource",
             targetName: resourceTitle(target),
-            adversaries: [target],
+            adversaries: isAdversaryResource(target) ? [target] : [],
+            environments: isEnvironmentResource(target) ? [target] : [],
           });
         }
         return;

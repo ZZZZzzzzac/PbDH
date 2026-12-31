@@ -3,7 +3,7 @@ import type { TabletopDocumentModel } from "@pbdh/tabletop/core";
 import { TabletopContextMenu } from "@pbdh/tabletop/react";
 
 import type { CreatorAppMode } from "./creator-layout.tsx";
-import { isAdversaryResource } from "./dhol-adversary-delivery.ts";
+import { isDholDeliverableResource } from "./dhol-adversary-delivery.ts";
 import type { WorkspaceResourceSelection } from "./gm-tabletop-session.ts";
 import type { CreatorWorkspace } from "./workspace-model.ts";
 
@@ -78,14 +78,14 @@ export function CreatorContextMenus({
     const targetResource = snapshot.workspaces
       .find((workspace) => workspace.key === state.workspaceKey)
       ?.document.resources.find((candidate) => candidate.id === state.resourceId);
-    const canSendAdversaryToDhol = !snapshot.resourceMultiSelect
-      && Boolean(targetResource && isAdversaryResource(targetResource));
+    const canSendResourceToDhol = !snapshot.resourceMultiSelect
+      && Boolean(targetResource && isDholDeliverableResource(targetResource));
     return <TabletopContextMenu
       className="context-menu resource-context-menu"
       x={state.x}
       y={state.y}
       estimatedWidth={230}
-      estimatedHeight={snapshot.resourceMultiSelect ? 260 : canSendAdversaryToDhol ? 225 : 190}
+      estimatedHeight={snapshot.resourceMultiSelect ? 260 : canSendResourceToDhol ? 225 : 190}
       onClose={() => execute({ type: "close" })}
     >
       {snapshot.appMode === "gm" && snapshot.activeTabletop && snapshot.tabletopView === "canvas" && snapshot.resourceMultiSelect && snapshot.selectedWorkspaceResources.length > 0 && <>
@@ -94,7 +94,7 @@ export function CreatorContextMenus({
       {snapshot.appMode === "gm" && snapshot.activeTabletop && snapshot.tabletopView === "canvas" && !snapshot.resourceMultiSelect && <>
         <button type="button" role="menuitem" onClick={() => execute({ type: "place-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>放到当前桌面</button><i />
       </>}
-      {canSendAdversaryToDhol && <>
+      {canSendResourceToDhol && <>
         <button type="button" role="menuitem" onClick={() => execute({ type: "send-resource-to-dhol", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>发送到匕首港</button><i />
       </>}
       <button type="button" role="menuitem" onClick={() => execute({ type: "open-resource", workspaceKey: state.workspaceKey, resourceId: state.resourceId })}>打开</button>

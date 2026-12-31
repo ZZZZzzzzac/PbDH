@@ -59,7 +59,13 @@ export type CreatorDialogState =
   | { kind: "tabletop-import-conflict"; incoming: TabletopDocumentCandidate }
   | { kind: "sync-document"; documentKind: CloudDocumentKind; documentId: string; name: string }
   | { kind: "cloud-conflict"; documentKind: CloudDocumentKind; documentId: string; name: string }
-  | { kind: "send-to-dhol"; targetKind: "resource" | "folder" | "workspace"; targetName: string; adversaries: readonly WorkspaceResource[] }
+  | {
+      kind: "send-to-dhol";
+      targetKind: "resource" | "folder" | "workspace";
+      targetName: string;
+      adversaries: readonly WorkspaceResource[];
+      environments: readonly WorkspaceResource[];
+    }
   | null;
 
 export type CreatorDialogCommand =
@@ -142,6 +148,7 @@ export function CreatorDialogs({
       targetKind={dialog.targetKind}
       targetName={dialog.targetName}
       adversaries={dialog.adversaries}
+      environments={dialog.environments}
       onClose={() => execute({ type: "close" })}
     />;
   }
