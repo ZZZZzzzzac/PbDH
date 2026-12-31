@@ -27,6 +27,12 @@ type BatchFailure = {
   reason: string;
 };
 
+type BatchRetry = {
+  adversaries: WorkspaceResource[];
+  environments: readonly WorkspaceResource[];
+  unidentifiedCount: number;
+};
+
 type ResultTone = "success" | "partial" | "error";
 
 function formatBatchCountLabel(adversaryCount: number, environmentCount: number): string {
@@ -61,6 +67,12 @@ function formatBatchSummary(
   }
 
   if (totalSucceeded > 0) {
+    if (adversaryCount === 0) {
+      return {
+        text: `部分发送失败：环境卡成功 ${environmentSucceeded}/${environmentCount} 张（共失败 ${environmentFailed} 张）`,
+        tone: "partial",
+      };
+    }
     if (adversaryCount > 0 && environmentCount > 0) {
       return {
         text: `部分发送失败：敌人卡成功 ${adversarySucceeded}/${adversaryCount} 张，环境卡成功 ${environmentSucceeded}/${environmentCount} 张（共失败 ${totalFailed} 张）`,
@@ -103,6 +115,7 @@ export function DholAdversaryDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ text: string; tone: ResultTone } | null>(null);
   const [failures, setFailures] = useState<BatchFailure[]>([]);
+  const [retryBatch, setRetryBatch] = useState<BatchRetry | null>(null);
   const code = normalizeDholRoomCode(roomCode);
   const normalizedBaseUrl = baseUrl.replace(/\/+$/u, "");
   const isBatch = targetKind !== "resource";
@@ -110,6 +123,9 @@ export function DholAdversaryDialog({
   const singleAdversary = !isBatch && !singleEnvironment ? adversaries[0] : undefined;
   const isSingleEnvironment = Boolean(singleEnvironment);
   const totalCount = adversaries.length + environments.length;
+  const pendingAdversaries = retryBatch?.adversaries ?? adversaries;
+  const pendingEnvironments = retryBatch?.environments ?? environments;
+  const canSend = code.length === 6 && pendingAdversaries.length + pendingEnvironments.length > 0;
   const containerLabel = targetKind === "folder" ? "文件夹" : "资源包";
 
   useEffect(() => {
@@ -137,7 +153,7 @@ export function DholAdversaryDialog({
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (sendingRef.current || code.length !== 6 || totalCount === 0) return;
+    if (sendingRef.current || !canSend) return;
     sendingRef.current = true;
     setSending(true);
     setError(null);
@@ -177,22 +193,25 @@ export function DholAdversaryDialog({
         return;
       }
 
-      let adversarySucceeded = 0;
-      let environmentSucceeded = 0;
+      const retry: BatchRetry = {
+        adversaries: [],
+        environments: [],
+        unidentifiedCount: retryBatch?.unidentifiedCount ?? 0,
+      };
       const failedItems: BatchFailure[] = [];
 
-      for (let index = 0; index < adversaries.length; index += 1) {
-        const adversary = adversaries[index]!;
+      for (let index = 0; index < pendingAdversaries.length; index += 1) {
+        const adversary = pendingAdversaries[index]!;
         const displayName = resourceTitle(adversary);
         const retryId = `adversary:${adversary.id}`;
         if (mountedRef.current) {
-          setProgress(`正在发送敌人卡（${index + 1}/${adversaries.length}）：${displayName}`);
+          setProgress(`正在发送敌人卡（${index + 1}/${pendingAdversaries.length}）：${displayName}`);
         }
         try {
           await sendDholAdversary(code, getRetryKey(retryId), adversary, baseUrl);
           retryKeysRef.current.delete(retryId);
-          adversarySucceeded += 1;
         } catch (caught) {
+          retry.adversaries.push(adversary);
           failedItems.push({
             name: displayName,
             reason: caught instanceof Error ? caught.message : "敌人卡投递失败。",
@@ -200,27 +219,44 @@ export function DholAdversaryDialog({
         }
       }
 
-      if (environments.length > 0) {
+      if (pendingEnvironments.length > 0) {
         const retryId = "environments-batch";
         if (mountedRef.current) {
-          setProgress(`正在发送环境卡（共 ${environments.length} 张）…`);
+          setProgress(`正在发送环境卡（共 ${pendingEnvironments.length} 张）…`);
         }
         try {
-          await sendDholEnvironments(code, getRetryKey(retryId), environments, baseUrl);
+          const sent = await sendDholEnvironments(code, getRetryKey(retryId), pendingEnvironments, baseUrl);
           retryKeysRef.current.delete(retryId);
-          environmentSucceeded = environments.length;
+          if (sent.unconfirmed) {
+            retry.environments = sent.unconfirmed;
+            for (const resource of sent.unconfirmed) {
+              failedItems.push({ name: resourceTitle(resource), reason: "匕首港未确认收到该环境卡。" });
+            }
+          } else {
+            retry.unidentifiedCount = pendingEnvironments.length - sent.count;
+          }
         } catch (caught) {
+          retry.environments = pendingEnvironments;
           failedItems.push({
-            name: environments.length === 1
-              ? resourceTitle(environments[0]!)
-              : `环境卡（${environments.length} 张）`,
+            name: pendingEnvironments.length === 1
+              ? resourceTitle(pendingEnvironments[0]!)
+              : `环境卡（${pendingEnvironments.length} 张）`,
             reason: caught instanceof Error ? caught.message : "环境卡投递失败。",
           });
         }
       }
 
+      if (retry.unidentifiedCount > 0) {
+        failedItems.push({
+          name: `环境卡（${retry.unidentifiedCount} 张）`,
+          reason: "回执无法确定哪些环境卡未送达，请在房间核对后单独发送。",
+        });
+      }
+      const adversarySucceeded = adversaries.length - retry.adversaries.length;
+      const environmentSucceeded = environments.length - retry.environments.length - retry.unidentifiedCount;
       if (adversarySucceeded + environmentSucceeded > 0) writeStoredDholRoomCode(code);
       if (mountedRef.current) {
+        setRetryBatch(failedItems.length ? retry : null);
         setProgress(null);
         setResult(formatBatchSummary(
           adversaries.length,
@@ -245,7 +281,7 @@ export function DholAdversaryDialog({
 
   const subtitle = targetKind === "resource"
     ? `${isSingleEnvironment ? "当前环境" : "当前敌人"}：${targetName}`
-    : `当前${containerLabel}：${targetName}（${formatBatchCountLabel(adversaries.length, environments.length)}）`;
+    : `当前${containerLabel}：${targetName}（${formatBatchCountLabel(pendingAdversaries.length, pendingEnvironments.length)}）`;
 
   const resultClassName = result?.tone === "error"
     ? "dhol-adversary-dialog__error"
@@ -273,7 +309,10 @@ export function DholAdversaryDialog({
           id="dhol-adversary-room-code"
           value={roomCode}
           onChange={(event) => {
-            setRoomCode(normalizeDholRoomCode(event.target.value).slice(0, 6));
+            const nextCode = normalizeDholRoomCode(event.target.value).slice(0, 6);
+            setRoomCode(nextCode);
+            if (nextCode === code) return;
+            setRetryBatch(null);
             retryKeysRef.current.clear();
             setError(null);
             setResult(null);
@@ -287,7 +326,9 @@ export function DholAdversaryDialog({
         />
         {isBatch ? (
           <p className="dhol-adversary-dialog__hint">
-            将该{containerLabel}下的所有敌人卡与环境卡发送过去
+            {retryBatch
+              ? "已确认送达的卡片不会再次发送。"
+              : `将该${containerLabel}下的所有敌人卡与环境卡发送过去`}
           </p>
         ) : (
           <p className="dhol-adversary-dialog__hint">
@@ -325,8 +366,8 @@ export function DholAdversaryDialog({
           title={code.length === 6 ? `在新标签页打开匕首港房间 ${code}` : "在新标签页打开匕首港"}
         >{code.length === 6 ? "打开此房间 ↗" : "打开匕首港 ↗"}</a>
         <button type="button" onClick={onClose} disabled={sending}>关闭</button>
-        <button type="submit" className="primary" disabled={sending || code.length !== 6 || totalCount === 0}>
-          {sending ? "发送中…" : "发送"}
+        <button type="submit" className="primary" disabled={sending || !canSend}>
+          {sending ? "发送中…" : retryBatch ? "重试失败项" : "发送"}
         </button>
       </footer>
     </form>

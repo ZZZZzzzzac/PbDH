@@ -288,6 +288,24 @@ describe("dhol adversary and environment delivery", () => {
     await expect(sendDholEnvironments("ABC123", "env-empty", [])).rejects.toThrow("没有可发送的环境卡");
   });
 
+  test("拒绝非 JSON、缺少确认和数量矛盾的成功响应", async () => {
+    const { enemy1, env1, env2 } = createMixedWorkspace();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("<html>redirect</html>"))
+      .mockResolvedValueOnce(new Response("<html>redirect</html>"))
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 0 }))
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 2, items: [{ name: "废弃矿井" }] }))
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 2, created: 1, updated: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(sendDholAdversary("ABC123", "enemy", enemy1)).rejects.toThrow("响应");
+    await expect(sendDholEnvironment("ABC123", "html", env1)).rejects.toThrow("响应");
+    await expect(sendDholEnvironment("ABC123", "zero", env1)).rejects.toThrow("确认");
+    for (const key of ["missing", "items", "totals"]) {
+      await expect(sendDholEnvironments("ABC123", key, [env1, env2])).rejects.toThrow("响应");
+    }
+  });
+
   test("maps server errors and network errors into readable Chinese messages", async () => {
     const { enemy1, env1 } = createMixedWorkspace();
     const fetchMock = vi.fn()
@@ -531,6 +549,82 @@ describe("DholAdversaryDialog", () => {
     expect(container.querySelector('[role="status"]')?.textContent).toBe("发送完成：成功发送 1 张敌人卡、2 张环境卡");
     expect(envKeys).toHaveLength(2);
     expect(envKeys[0]).toBe(envKeys[1]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  test("只重发失败的敌人卡，换房间后恢复整批发送", async () => {
+    const { container, root } = setupDialogEnvironment();
+    const { enemy1, enemy2, env1 } = createMixedWorkspace();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockRejectedValueOnce(new TypeError("Network failure"))
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 1 }))
+      .mockImplementation(async () => Response.json({ ok: true, count: 1 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => root.render(
+      <DholAdversaryDialog targetKind="workspace" targetName="遭遇" adversaries={[enemy1, enemy2]} environments={[env1]} onClose={() => {}} />,
+    ));
+    const submit = () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await typeRoomCode(container, "ABC123");
+    await act(async () => { submit(); });
+    await act(async () => { submit(); });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls[3]![1].body).toBe(fetchMock.mock.calls[1]![1].body);
+    expect(fetchMock.mock.calls[3]![1].headers["Idempotency-Key"]).toBe(fetchMock.mock.calls[1]![1].headers["Idempotency-Key"]);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("发送完成：成功发送 2 张敌人卡、1 张环境卡");
+    await typeRoomCode(container, "DEF456");
+    await act(async () => { submit(); });
+    expect(fetchMock.mock.calls.slice(4).map(([url]) => url.split("/rooms/")[1])).toEqual([
+      "DEF456/enemies", "DEF456/enemies", "DEF456/environments",
+    ]);
+  });
+
+  test("环境回执只确认一张时按名称排除成功项，缩小批次后换请求编号", async () => {
+    const { container, root } = setupDialogEnvironment();
+    const { env1, env2 } = createMixedWorkspace();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 1, items: [{ name: "喧闹集市", updated: true }] }))
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 1 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => root.render(
+      <DholAdversaryDialog targetKind="folder" targetName="环境" adversaries={[]} environments={[env1, env2]} onClose={() => {}} />,
+    ));
+    const submit = () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await typeRoomCode(container, "ABC123");
+    await act(async () => { submit(); });
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("环境卡成功 1/2 张");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("废弃矿井");
+    await act(async () => { submit(); });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).environments).toEqual([buildDholEnvironmentPayload(env1)]);
+    expect(fetchMock.mock.calls[1]![1].headers["Idempotency-Key"]).not.toBe(fetchMock.mock.calls[0]![1].headers["Idempotency-Key"]);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("发送完成：成功 2 张环境卡");
+  });
+
+  test.each([
+    { label: "没有卡名", items: undefined, duplicate: false },
+    { label: "卡名重复", items: [{ name: "废弃矿井" }], duplicate: true },
+  ])("部分环境回执$label 时提示核对，重试敌人卡不会重发环境卡", async ({ items, duplicate }) => {
+    const { container, root } = setupDialogEnvironment();
+    const { enemy1, env1, env2 } = createMixedWorkspace();
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Network failure"))
+      .mockResolvedValueOnce(Response.json({ ok: true, count: 1, items }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const environments = [env1, duplicate ? { ...env2, data: env1.data } : env2];
+    await act(async () => root.render(
+      <DholAdversaryDialog targetKind="folder" targetName="混合" adversaries={[enemy1]} environments={environments} onClose={() => {}} />,
+    ));
+    const submit = () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await typeRoomCode(container, "ABC123");
+    await act(async () => { submit(); });
+    await act(async () => { submit(); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("环境卡成功 1/2 张");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("核对");
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    await typeRoomCode(container, "NEW123");
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
   });
 
   test("shows friendly message and disables send when folder has no adversaries or environments", async () => {
@@ -591,7 +685,7 @@ describe("creator resource tree menus for DHOL", () => {
       resourceId: enemy1.id,
     });
 
-    // Single environment resource -> shows 发送到匕首港
+    // 单张环境卡显示发送入口。
     await act(async () => root.render(
       <CreatorContextMenus
         state={{ kind: "resource", workspaceKey: workspace.key, resourceId: env1.id, x: 100, y: 100 }}
@@ -609,7 +703,7 @@ describe("creator resource tree menus for DHOL", () => {
       resourceId: env1.id,
     });
 
-    // Non-deliverable resource -> does NOT show 发送到匕首港
+    // 不支持投递的资源隐藏发送入口。
     await act(async () => root.render(
       <CreatorContextMenus
         state={{ kind: "resource", workspaceKey: workspace.key, resourceId: item1.id, x: 100, y: 100 }}

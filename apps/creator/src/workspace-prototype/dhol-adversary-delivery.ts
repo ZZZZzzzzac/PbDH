@@ -274,6 +274,7 @@ export interface DholEnvironmentSendResult {
   count: number;
   created?: number;
   updated?: number;
+  unconfirmed?: WorkspaceResource[];
 }
 
 function responseError(
@@ -310,7 +311,7 @@ async function postDholPayload(
   requestId: string,
   body: string,
   kind: "adversary" | "environment",
-): Promise<Record<string, unknown> | null> {
+): Promise<Record<string, unknown>> {
   const label = kind === "environment" ? "环境" : "敌人";
   if (new TextEncoder().encode(body).byteLength > maxRequestBytes) {
     throw new Error(`${label}数据超过匕首港的 544 KiB 上限。`);
@@ -333,7 +334,6 @@ async function postDholPayload(
   try {
     result = await response.json();
   } catch {
-    if (response.ok) return null;
     throw new Error(`匕首港响应异常（HTTP ${response.status}）。`);
   }
   if (!response.ok) {
@@ -345,10 +345,11 @@ async function postDholPayload(
         : undefined;
     throw new Error(responseError(response.status, codeValue, messageValue, kind));
   }
-  if (!result || typeof result !== "object" || Array.isArray(result) || ("ok" in result && result.ok === false)) {
+  const receipt = asRecord(result);
+  if (!receipt || ("ok" in receipt && receipt.ok !== true)) {
     throw new Error("匕首港的成功响应格式无效。");
   }
-  return result as Record<string, unknown>;
+  return receipt;
 }
 
 export async function sendDholAdversary(
@@ -367,23 +368,48 @@ export async function sendDholAdversary(
     body,
     "adversary",
   );
-  if (!result) return { ok: true };
   const action = result.action === "created" || result.action === "updated"
     ? result.action
     : typeof result.updated === "boolean"
       ? (result.updated ? "updated" : "created")
       : undefined;
+  if (!action && result.ok !== true) throw new Error("匕首港的敌人卡响应缺少发送确认。");
   const name = typeof result.name === "string" ? result.name : undefined;
   return { ok: true, action, name };
 }
 
+function confirmedEnvironmentCount(
+  result: Record<string, unknown>,
+  expectedCount: number,
+): number {
+  const invalid = new Error("匕首港的环境卡响应无效，无法确认发送数量。");
+  const items = Array.isArray(result.items) ? result.items : undefined;
+  if (result.ok !== true || ("items" in result && !items)) throw invalid;
+  for (const item of items ?? []) {
+    const entry = asRecord(item);
+    if (!entry || entry.ok === false || (!readText(entry.name) && !readText(entry.id))) throw invalid;
+  }
+  const created = result.created;
+  const updated = typeof result.updated === "boolean" ? undefined : result.updated;
+  const total = typeof created === "number" && typeof updated === "number" ? created + updated : undefined;
+  const singleAction = result.action === "created" || result.action === "updated" || typeof result.updated === "boolean";
+  const count = "count" in result ? result.count
+    : items?.length ?? total ?? (expectedCount === 1 && singleAction ? 1 : undefined);
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0 || count > expectedCount) throw invalid;
+  if ((items && items.length !== count) || (total !== undefined && total !== count)) throw invalid;
+  for (const n of [created, updated]) {
+    if (n !== undefined && (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > count)) throw invalid;
+  }
+  if (count === 0) throw new Error("匕首港未确认任何环境卡，请重试。");
+  return count;
+}
+
 function parseEnvironmentSendResult(
-  result: Record<string, unknown> | null,
+  result: Record<string, unknown>,
   expectedCount: number,
 ): DholEnvironmentSendResult {
-  if (!result) return { ok: true, count: expectedCount };
-  const items = Array.isArray(result.items) ? result.items : [];
-  const firstItem = asRecord(items[0]);
+  const count = confirmedEnvironmentCount(result, expectedCount);
+  const firstItem = Array.isArray(result.items) ? asRecord(result.items[0]) : null;
   const created = typeof result.created === "number" ? result.created : undefined;
   const updatedCount = typeof result.updated === "number" ? result.updated : undefined;
   let action: "created" | "updated" | undefined;
@@ -401,11 +427,6 @@ function parseEnvironmentSendResult(
     : firstItem && typeof firstItem.name === "string"
       ? firstItem.name
       : undefined;
-  const count = typeof result.count === "number"
-    ? result.count
-    : items.length > 0
-      ? items.length
-      : expectedCount;
   return {
     ok: true,
     action,
@@ -452,5 +473,15 @@ export async function sendDholEnvironments(
     body,
     "environment",
   );
-  return parseEnvironmentSendResult(result, environments.length);
+  const receipt = parseEnvironmentSendResult(result, environments.length);
+  if (receipt.count < environments.length && Array.isArray(result.items)) {
+    // 回执没有 PbDH 资源 ID。只有名称能唯一对应时，才能安全地缩小重试范围。
+    const names = new Set(environments.map((environment) => environment.name));
+    const confirmed = new Set(result.items.map((item) => item.name));
+    if (names.size === environments.length && confirmed.size === receipt.count &&
+        [...confirmed].every((name) => names.has(name))) {
+      receipt.unconfirmed = resources.filter((_, index) => !confirmed.has(environments[index]!.name));
+    }
+  }
+  return receipt;
 }
